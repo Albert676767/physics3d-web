@@ -501,7 +501,10 @@ const setColor = (mesh, c) => {
 const advancedScenes = {
   diffraction(group2, h) {
     const k = sceneKit(group2, h);
-    k.box(0.62, 0.27, 0.39, colors.dark, -2.62, 1.93, 0);
+    k.box(0.62, 0.31, 0.39, colors.steel, -2.62, 1.93, 0);
+    k.box(0.1, 1.8, 0.1, colors.white, -2.62, 0.9, 0);
+    k.box(0.56, 0.12, 0.46, colors.steel, -2.62, 0.06, 0);
+    k.box(0.08, 0.14, 0.14, colors.cyan, -2.29, 1.93, 0);
     k.glass(new k.T.BoxGeometry(0.045, 2.7, 1.46), colors.steel, 0.28, -0.38, 1.93, 0);
     for (let i = 0; i < 13; i++)
       k.fixed(
@@ -637,8 +640,9 @@ const advancedScenes = {
       source = [-2.3, 3.61, 0];
     k.glass(new k.T.BoxGeometry(3.9, 0.064, 1.55), colors.steel, 0.44, ...plane);
     k.edges(3.9, 0.064, 1.55, ...plane, colors.steel);
-    const light = k.box(0.53, 0.32, 0.39, colors.dark, -2.42, 3.71, 0);
+    const light = k.box(0.53, 0.32, 0.39, colors.steel, -2.42, 3.71, 0);
     light.rotation.z = -0.61;
+    k.sphere(0.098, colors.cyan).position.set(-2.2, 3.55, 0);
     k.fixed([0, 0.27, 0], [0, 3.72, 0], colors.grid, 0.014);
     const rays = [k.beam(colors.cyan), k.beam(colors.amber), k.beam(colors.mint)];
     const dots = [
@@ -679,7 +683,8 @@ const advancedScenes = {
         s.position.set(x, y, 0);
         stands[i].position.x = x;
         plus[i].forEach((simulation, j) => {
-          simulation.position.set(x, y, 0.294);
+          simulation.position.set(x, y, 0.32);
+          simulation.material.color.set("#14232e");
           simulation.visible = !i || (p.charge2 !== 0 && (!j || p.charge2 > 0));
         });
         const direction = sign2 * Math.sign(p.charge2);
@@ -816,8 +821,9 @@ const advancedScenes = {
     k.box(0.12, 2.56, 1.39, colors.amber, 2.26, 1.94, 0);
     k.fixed([-1.35, 0, 0], [-1.35, 0.67, 0], colors.steel, 0.1);
     k.fixed([2.26, 0, 0], [2.26, 0.67, 0], colors.steel, 0.1);
-    const source = k.box(0.53, 0.34, 1.15, colors.dark, 0.62, 3.82, 0);
+    const source = k.box(0.53, 0.34, 1.15, colors.steel, 0.62, 3.82, 0);
     source.rotation.z = 0.6;
+    k.sphere(0.11, colors.white).position.set(0.4, 3.66, 0);
     const photons = Array.from({ length: 9 }, () => k.sphere(0.069, colors.amber));
     const electrons = Array.from({ length: 9 }, () => k.sphere(0.056, colors.cyan));
     return (p, [q, kinetic]) => {

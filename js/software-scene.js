@@ -149,13 +149,17 @@ function makeSoftwareRenderer() {
       for (const [obj, mat] of items) {
         const opacity = mat.opacity ?? 1;
         if (opacity <= 0) continue;
-        ctx.globalAlpha = Math.max(0.24, Math.min(1, opacity));
+        ctx.globalAlpha = obj.userData.floorGrid ? 0.12 : Math.max(0.24, Math.min(1, opacity));
         ctx.strokeStyle = ctx.fillStyle = mat.color?.getStyle?.() ?? "#cbdbe2";
         simulation.multiplyMatrices(clip, obj.matrixWorld);
         if (obj.isSprite) {
           const pos2 = point(0, 0, 0, simulation),
             image = mat.map?.image;
-          if (pos2 && image?.width) ctx.drawImage(image, pos2[0] - 37, pos2[1] - 9, 74, 18);
+          if (pos2 && image?.width) {
+            const width = obj.userData.labelWidth ?? Math.min(80, w * 0.17);
+            const height = (width * image.height) / image.width;
+            ctx.drawImage(image, pos2[0] - width / 2, pos2[1] - height / 2, width, height);
+          }
           continue;
         }
         const geo = obj.geometry,

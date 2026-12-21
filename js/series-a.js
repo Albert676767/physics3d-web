@@ -146,19 +146,19 @@ function stageCircuit(group2, tools, type) {
       0.52 + Math.sin(s * 10 * Math.PI) * 0.17,
       1.05 + Math.cos(s * 10 * Math.PI) * 0.17,
     ]);
-    label(group2, tools, 0, 0.93, 1.1, "Катушка L");
+    label(group2, tools, 0, 0.64, 1.78, "Катушка L");
   } else {
     body = box(group2, tools, 1.3, 0.35, 0.36, 0, 0.56, 1.05, orange);
     for (const x of [-0.36, -0.16, 0.19, 0.38])
       box(group2, tools, 0.055, 0.38, 0.38, x, 0.56, 1.05, x > 0 ? blue : dark);
-    label(group2, tools, 0, 0.93, 1.1, "Резистор R");
+    label(group2, tools, 0, 0.64, 1.78, "Резистор R");
   }
   let plates = [];
   if (type === "ohm") {
     box(group2, tools, 1.04, 0.45, 0.5, 0, 0.62, -1.05, "#224c65");
     box(group2, tools, 0.12, 0.17, 0.22, -0.58, 0.62, -1.05, white);
     box(group2, tools, 0.12, 0.17, 0.22, 0.58, 0.62, -1.05, orange);
-    label(group2, tools, 0, 1.02, -1.05, "−   Источник   +");
+    label(group2, tools, 0, 1.02, -1.72, "−   Источник   +");
   } else {
     plates = [
       box(group2, tools, 0.1, 0.76, 0.62, -0.23, 0.82, -1.05, blue),
@@ -166,7 +166,7 @@ function stageCircuit(group2, tools, type) {
     ];
     wire([-0.52, 0.42, -1.05], [-0.23, 0.42, -1.05]);
     wire([0.52, 0.42, -1.05], [0.23, 0.42, -1.05]);
-    label(group2, tools, 0, 1.31, -1.05, "Конденсатор C");
+    label(group2, tools, 0, 1.31, -1.61, "Конденсатор C");
     if (type === "capacitor") {
       box(group2, tools, 0.42, 0.35, 0.84, -2.15, 0.58, 0, "#254f68");
       label(group2, tools, -2.12, 1, 0, "Источник 12 В");
@@ -713,7 +713,7 @@ const extraScenes = {
   },
   ohm(group2, tools) {
     const { body, progress } = stageCircuit(group2, tools, "ohm");
-    const heat = label(group2, tools, 0, 1.5, 0, "Q = 0 Дж", orange);
+    const heat = label(group2, tools, 0, 0.8, 0, "Q = 0 Дж", orange);
     return (p, vals, t2) => {
       const current2 = vals[1];
       progress(t2 * Math.min(0.8, 0.19 + 0.16 * current2), Math.min(1, current2), t2 > 0);
@@ -727,8 +727,8 @@ const extraScenes = {
     const { T } = tools,
       pale = new T.Color(steel),
       chargeColors = [new T.Color(blue), new T.Color(orange)];
-    const voltage = label(group2, tools, 1.58, 1.1, -1.02, "0,00 В", blue);
-    const current2 = label(group2, tools, 0.2, 1.08, -0.12, "Ток после запуска", teal);
+    const voltage = label(group2, tools, 1.58, 0.95, -0.07, "0,00 В", blue);
+    const current2 = label(group2, tools, -0.18, 0.88, 0.08, "Ток после запуска", teal);
     return (p, vals, t2) => {
       const q = lim(vals[0] / 12, 1),
         relative = lim((vals[1] * p.resistance) / 12, 1);
@@ -753,8 +753,8 @@ const extraScenes = {
   },
   lc(group2, tools) {
     const { plates, progress } = stageCircuit(group2, tools, "lc");
-    const voltage = label(group2, tools, 1.61, 1.1, -1.02, "6,00 В");
-    const current2 = label(group2, tools, 0.2, 1.08, -0.12, "Ток: 0 мА", teal);
+    const voltage = label(group2, tools, 1.61, 0.95, -0.07, "6,00 В");
+    const current2 = label(group2, tools, -0.18, 0.88, 0.08, "Ток: 0 мА", teal);
     return (p, vals, t2) => {
       const pos2 = vals[0] >= 0;
       const peak = 6 * Math.sqrt((p.capacitance * 1e-6) / (p.inductance * 1e-3)),

@@ -234,13 +234,13 @@ h2 {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 10px;
-  height: clamp(260px, 48vh, 580px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto var(--stage-height) auto;
+  --stage-height: clamp(260px, 44vh, 540px);
 }
 .stage-tools {
-  position: absolute;
-  top: 10px;
-  left: 10px;
-  right: 10px;
+  padding: 6px 8px;
   display: flex;
   justify-content: space-between;
   gap: 8px;
@@ -262,6 +262,10 @@ h2 {
   height: 100%;
   width: 100%;
   display: block;
+}
+.stage #view {
+  min-height: 0;
+  min-width: 0;
 }
 .stage #view canvas {
   touch-action: none;
@@ -434,7 +438,7 @@ output {
     grid-template-columns: minmax(0, 1fr);
   }
   .stage {
-    height: clamp(230px, 48vw, 365px);
+    --stage-height: clamp(230px, 48vw, 365px);
   }
   .plot-box {
     margin-top: 7px;
@@ -485,9 +489,9 @@ output {
   padding: 6px 9px;
 }
 .stage-bottom {
-  position: absolute;
-  inset: auto 10px 10px;
+  padding: 6px 8px;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
@@ -499,6 +503,7 @@ output {
   min-height: 40px;
 }
 .stage-bottom output {
+  overflow-wrap: anywhere;
   color: var(--mint);
   font-size: 0.82rem;
   background: #111b;
@@ -537,7 +542,7 @@ output {
   display: none;
 }
 .lab-grid.expanded .stage {
-  height: clamp(300px, 62vh, 810px);
+  --stage-height: clamp(280px, min(58vh, 92vw), 810px);
 }
 .entry-actions {
   margin-top: 8px;
@@ -774,9 +779,7 @@ textarea::placeholder {
   opacity: 1;
 }
 .scene-mode {
-  position: absolute;
-  left: 10px;
-  bottom: 54px;
+  margin-inline-start: auto;
   font-size: 0.72rem;
   color: #d9ecf4;
   background: #142028e8;

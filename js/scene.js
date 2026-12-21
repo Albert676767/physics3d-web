@@ -86,6 +86,67 @@ function makeFreeFallGuides() {
     },
   };
 }
+// The scale marks displacement of each ball's centre from its landing position.
+export function makeHeightStand() {
+  const group = new Group();
+  const base = 0.23;
+  const span = 3.7;
+  const bar = (width, height, y, color) => {
+    const part = new Mesh(new BoxGeometry(width, height, 0.095), new MeshBasicMaterial({ color }));
+    part.position.set(0, y, 0);
+    group.add(part);
+    return part;
+  };
+  bar(0.082, 4.05, 2.025, "#b2cbd8").name = "height-pole";
+  bar(0.58, 0.12, 0.06, "#8199a7").scale.z = 4;
+  const marks = Array.from({ length: 21 }, () => bar(0.24, 0.027, 0, "#ffe4b9"));
+  const labels = [0, 0.5, 1].map((fraction) => {
+    if (typeof document === "undefined") return null;
+    const canvas = document.createElement("canvas");
+    canvas.width = 224;
+    canvas.height = 96;
+    const texture = new three_module_exports.CanvasTexture(canvas);
+    texture.colorSpace = three_module_exports.SRGBColorSpace;
+    const label = new three_module_exports.Sprite(
+      new three_module_exports.SpriteMaterial({
+        map: texture,
+        transparent: true,
+        depthWrite: false,
+      }),
+    );
+    label.position.set(0.65, base + fraction * span, 0);
+    label.scale.set(0.86, 0.369, 1);
+    label.userData.labelWidth = 37;
+    group.add(label);
+    return { fraction, texture, ctx: canvas.getContext("2d") };
+  });
+  let height;
+  function update(meters) {
+    if (height === meters) return;
+    height = meters;
+    const divisions = meters <= 5 ? meters * 4 : meters <= 10 ? meters * 2 : meters;
+    marks.forEach((mark, i) => {
+      mark.name = "scale-tick";
+      mark.visible = i <= divisions;
+      mark.position.y = base + (span * i) / divisions;
+      mark.scale.x = i % (divisions / meters) === 0 ? 1.65 : 0.75;
+      mark.position.z = 0.02;
+    });
+    for (const item of labels) {
+      if (!item?.ctx) continue;
+      const { ctx, texture, fraction } = item;
+      ctx.fillStyle = "#182c37";
+      ctx.fillRect(0, 0, 224, 96);
+      ctx.fillStyle = "#fff1d2";
+      ctx.font = "600 64px system-ui";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText((fraction * meters).toLocaleString("ru-RU") + " м", 112, 48, 212);
+      texture.needsUpdate = true;
+    }
+  }
+  return { group, update, position: (value) => base + (span * value) / height };
+}
 function makeScene(host) {
   let renderer;
   try {
@@ -113,6 +174,9 @@ function makeScene(host) {
   const grid = new GridHelper(6, 16, "#7395a4", "#4c6978");
   grid.position.y = 3e-3;
   grid.scale.z = 0.72;
+  grid.material.transparent = true;
+  grid.material.opacity = renderer.isSoftware ? 0.09 : 0.65;
+  grid.userData.floorGrid = true;
   scene.add(grid);
   const fallGroup = new Group(),
     swingGroup = new Group(),
@@ -154,14 +218,22 @@ function makeScene(host) {
   const a = geo(new SphereGeometry(0.23, 24, 16), "#18b5f5"),
     b = geo(new SphereGeometry(0.23, 24, 16), "#ff892d");
   fallGroup.add(a, b);
+  const stand = makeHeightStand();
+  fallGroup.add(stand.group);
   const fallGuides = makeFreeFallGuides();
   fallGroup.add(fallGuides.group);
-  const pole = geo(new CylinderGeometry(0.065, 0.065, 4.3), "#758c97");
+  const pole = geo(new CylinderGeometry(0.09, 0.09, 4.3), "#adcadb");
   pole.position.set(-2, 2.13, 0);
   swingGroup.add(pole);
+  const foot = geo(new BoxGeometry(0.82, 0.14, 0.9), "#829aaa");
+  foot.position.set(-2, 0.07, 0);
+  swingGroup.add(foot);
   const beam = geo(new BoxGeometry(2.07, 0.1, 0.1), "#839faa");
   beam.position.set(-1, 4.24, 0);
   swingGroup.add(beam);
+  const pivot = geo(new SphereGeometry(0.14, 16, 10), "#65dbbf");
+  pivot.position.set(0, 4.2, 0);
+  swingGroup.add(pivot);
   const arm = new Group();
   arm.position.y = 4.18;
   swingGroup.add(arm);
@@ -177,15 +249,41 @@ function makeScene(host) {
     if (size.x !== w || size.y !== h) {
       renderer.setSize(w, h, false);
       camera.aspect = w / h;
+      camera.zoom = Math.min(1, camera.aspect / 1.08);
       camera.updateProjectionMatrix();
     }
     renderer.render(scene, camera);
   };
   let previous = "";
   function reset() {
-    const narrow = host.clientWidth < 450;
-    camera.position.set(narrow ? 7.4 : 6.7, narrow ? 5.9 : 5.1, narrow ? 9 : 7.7);
-    ctrl.target.set(0, 1.95, 0);
+    // Front views keep the two balls, charges and optical rays on the same scale.
+    const circuits = ["capacitor", "ohm", "lc"].includes(previous);
+    const front = [
+      "free-fall",
+      "coulomb",
+      "lorentz",
+      "standing-wave",
+      "crane",
+      "pendulum",
+      "lens",
+      "half-mirror",
+      "reflection",
+    ].includes(previous);
+    const targetY = circuits
+      ? 0.6
+      : previous === "reflection"
+        ? 2.45
+        : ["spring", "projectile", "standing-wave"].includes(previous)
+          ? 1.2
+          : 1.95;
+    const distance = circuits ? 7.6 : 8.5;
+    const direction = circuits ? [0, 0.88, 0.54] : front ? [0, 0.16, 1] : [0.31, 0.27, 1];
+    ctrl.target.set(0, targetY, 0);
+    camera.position
+      .set(...direction)
+      .normalize()
+      .multiplyScalar(distance)
+      .add(ctrl.target);
     ctrl.update();
     render();
   }
@@ -210,8 +308,9 @@ function makeScene(host) {
         lastT = 0;
       }
       if (fallGroup.visible) {
-        a.position.set(-1.5, 0.23 + (3.7 * vals[0]) / p.height, 0);
-        b.position.set(1.05, 0.23 + (3.7 * vals[1]) / p.height, 0);
+        stand.update(p.height);
+        a.position.set(-1.55, stand.position(vals[0]), 0);
+        b.position.set(1.55, stand.position(vals[1]), 0);
         fallGuides.update([a, b], simulation, time, tools);
       } else if (swingGroup.visible) {
         const len = p.length * 1.72;
