@@ -869,9 +869,9 @@ var init_series_a = __esm({
         ), metersAt: () => ({ voltage: p.voltage, current: current2 }) };
       },
       capacitor(p) {
-        const tau = rc(p), at = (t2) => [12 * (1 - Math.exp(-t2 / tau)), 12 / p.resistance * Math.exp(-t2 / tau)];
-        const chargeTime = 5 * tau, [voltage, current2] = at(chargeTime);
-        const run = finish(chargeTime, at, { voltage, current: current2, tau, chargeTime }, { label: "\u041D\u0430\u043F\u0440\u044F\u0436\u0435\u043D\u0438\u0435 \u043D\u0430 \u043A\u043E\u043D\u0434\u0435\u043D\u0441\u0430\u0442\u043E\u0440\u0435", unit: "\u0412", min: 0, max: 12 });
+        const tau2 = rc(p), at = (t2) => [12 * (1 - Math.exp(-t2 / tau2)), 12 / p.resistance * Math.exp(-t2 / tau2)];
+        const chargeTime = 5 * tau2, [voltage, current2] = at(chargeTime);
+        const run = finish(chargeTime, at, { voltage, current: current2, tau: tau2, chargeTime }, { label: "\u041D\u0430\u043F\u0440\u044F\u0436\u0435\u043D\u0438\u0435 \u043D\u0430 \u043A\u043E\u043D\u0434\u0435\u043D\u0441\u0430\u0442\u043E\u0440\u0435", unit: "\u0412", min: 0, max: 12 });
         return { ...run, metersAt: (t2) => {
           const [voltage2, currentMilli] = run.at(t2);
           return { voltage: voltage2, current: currentMilli / 1e3 };
@@ -45821,8 +45821,40 @@ var init_OrbitControls = __esm({
 // site/scene.js
 var scene_exports = {};
 __export(scene_exports, {
+  makeFreeFallGuides: () => makeFreeFallGuides,
   makeScene: () => makeScene
 });
+function makeFreeFallGuides() {
+  const guides = new Group();
+  guides.name = "free-fall-guides";
+  const impacts = ["#67d5f7", "#ffad68"].map((color, index) => {
+    const trail = new Mesh(new CylinderGeometry(0.026, 0.026, 1, 8), new MeshBasicMaterial({ color }));
+    trail.name = index ? "trace-orange" : "trace-blue";
+    guides.add(trail);
+    const velocity = new ArrowHelper(new Vector3(0, -1, 0), new Vector3(), 1, color, 0.16, 0.1);
+    velocity.name = index ? "velocity-orange" : "velocity-blue";
+    guides.add(velocity);
+    return { trail, velocity };
+  });
+  return { group: guides, update(balls, model2, t2, tools2) {
+    const states = model2.bodiesAt(t2);
+    const maxSpeed = Math.max(model2.results.speedLight, model2.results.speedHeavy);
+    impacts.forEach(({ trail, velocity }, i) => {
+      const { x, y, z } = balls[i].position;
+      const startY = 0.23 + 3.7, length = startY - y;
+      trail.visible = Boolean(tools2.trace && length > 1e-5);
+      trail.position.set(x, (startY + y) / 2, z);
+      trail.scale.y = Math.max(1e-4, length);
+      const { speed, landed } = states[i];
+      velocity.visible = Boolean(tools2.vectors && !landed && speed > 1e-5);
+      if (velocity.visible) {
+        const len = 0.9 * speed / maxSpeed;
+        velocity.position.set(x + (i ? 0.35 : -0.35), y + len, z + 0.13);
+        velocity.setLength(len, Math.min(0.16, len * 0.45), Math.min(0.1, len * 0.36));
+      }
+    });
+  } };
+}
 function makeScene(host) {
   let renderer;
   try {
@@ -45883,6 +45915,8 @@ function makeScene(host) {
   }
   const a = geo(new SphereGeometry(0.23, 24, 16), "#18b5f5"), b = geo(new SphereGeometry(0.23, 24, 16), "#ff892d");
   fallGroup.add(a, b);
+  const fallGuides = makeFreeFallGuides();
+  fallGroup.add(fallGuides.group);
   for (let i = 0; i <= 10; i++) {
     const tick = geo(new BoxGeometry(i % 2 ? 0.13 : 0.24, 0.017, 0.024), "#93b7c5");
     tick.position.set(-0.37, i * 0.37, 0);
@@ -45942,6 +45976,7 @@ function makeScene(host) {
     if (fallGroup.visible) {
       a.position.set(-1.5, 0.23 + 3.7 * vals[0] / p.height, 0);
       b.position.set(1.05, 0.23 + 3.7 * vals[1] / p.height, 0);
+      fallGuides.update([a, b], m2, t2, tools2);
     } else if (swingGroup.visible) {
       const len = p.length * 1.72;
       line.position.y = -len / 2;
@@ -45950,14 +45985,13 @@ function makeScene(host) {
       arm.rotation.z = MathUtils.degToRad(vals[0]);
     } else updateOther?.(p, vals, t2, tools2);
     const marker = new Vector3();
-    if (fallGroup.visible) marker.copy(a.position);
-    else if (swingGroup.visible) weight.getWorldPosition(marker);
+    if (swingGroup.visible) weight.getWorldPosition(marker);
     else {
       const candidate = other.userData.traceTarget;
       if (candidate?.getWorldPosition) candidate.getWorldPosition(marker);
       else marker.set(0, 1.2, 0);
     }
-    const motion = fallGroup.visible || swingGroup.visible || !!other.userData.traceTarget;
+    const motion = !fallGroup.visible && (swingGroup.visible || !!other.userData.traceTarget);
     rule.visible = tools2.ruler;
     vector.visible = tools2.vectors && motion && id !== "incline" && id !== "buoyancy";
     vector.position.copy(marker);
@@ -46050,13 +46084,18 @@ function model(id, raw) {
   const k = 0.5 * 1.225 * 0.47 * Math.PI * 0.2 ** 2;
   const bodies = [p.light, p.heavy].map((m2) => {
     if (p.medium === "vacuum") {
-      const t3 = Math.sqrt(2 * p.height / g);
-      return { t: t3, v: g * t3, y: (s) => Math.max(0, p.height - g * s * s / 2) };
+      const t3 = Math.sqrt(2 * p.height / g), vAt2 = (s) => g * s;
+      return { t: t3, v: vAt2(t3), vAt: vAt2, y: (s) => Math.max(0, p.height - g * s * s / 2) };
     }
     const beta = k / m2, a = Math.sqrt(g * beta), t2 = Math.acosh(Math.exp(beta * p.height)) / a;
-    return { t: t2, v: Math.sqrt(g / beta) * Math.tanh(a * t2), y: (s) => Math.max(0, p.height - Math.log(Math.cosh(a * s)) / beta) };
+    const vAt = (s) => Math.sqrt(g / beta) * Math.tanh(a * s);
+    return { t: t2, v: vAt(t2), vAt, y: (s) => Math.max(0, p.height - Math.log(Math.cosh(a * s)) / beta) };
   });
-  return { duration: Math.max(...bodies.map((b) => b.t)), at: (t2) => bodies.map((b) => b.y(Math.min(t2, b.t))), results: { timeLight: bodies[0].t, timeHeavy: bodies[1].t, speedLight: bodies[0].v, speedHeavy: bodies[1].v, g }, plot: { label: "\u0412\u044B\u0441\u043E\u0442\u0430, \u043C", unit: "\u043C", min: 0, max: p.height } };
+  function bodiesAt(t2) {
+    const elapsed = Math.max(0, t2);
+    return bodies.map((b) => elapsed >= b.t ? { height: 0, speed: 0, landed: true } : { height: b.y(elapsed), speed: b.vAt(elapsed), landed: false });
+  }
+  return { duration: Math.max(...bodies.map((b) => b.t)), at: (t2) => bodiesAt(t2).map((b) => b.height), bodiesAt, results: { timeLight: bodies[0].t, timeHeavy: bodies[1].t, speedLight: bodies[0].v, speedHeavy: bodies[1].v, g }, plot: { label: "\u0412\u044B\u0441\u043E\u0442\u0430, \u043C", unit: "\u043C", min: 0, max: p.height } };
 }
 
 // site/browser-runs.js
@@ -46139,14 +46178,19 @@ async function api(url, opts) {
 }
 
 // site/orbit-mark.js
+var orbitLoopMs = 18e3;
+var tau = Math.PI * 2;
 function mountOrbitMark(canvas) {
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas?.getContext("2d");
   if (!ctx) return { restart() {
+  }, destroy() {
   } };
   const colors2 = ["#ff9a3a", "#60d8ef", "#ffd394"], positions = [3.72, 5.67, 1.04];
   const reduced = matchMedia("(prefers-reduced-motion: reduce)");
-  let raf = 0, phase = 1;
+  let raf = null, elapsed = 0, last2 = null, motion = false, inView = true, destroyed = false;
   const paint = () => {
+    if (destroyed || document.hidden || !inView) return;
+    const phase = elapsed / orbitLoopMs;
     const width = canvas.clientWidth, height = canvas.clientHeight;
     if (!width || !height) return;
     const ratio = Math.min(2, window.devicePixelRatio || 1), w = Math.round(width * ratio), h = Math.round(height * ratio);
@@ -46184,7 +46228,7 @@ function mountOrbitMark(canvas) {
     for (let layer = 0; layer < 2; layer++) {
       if (layer) orb(0, 0, size * 0.245, colors2[0]);
       for (let n = 0; n < 3; n++) {
-        const a = (n * 60 - 14 + (1 - phase) * 43) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+        const a = (n * 60 - 14) * Math.PI / 180 + tau * phase, c = Math.cos(a), s = Math.sin(a);
         const point = (t2) => [size * (c * Math.cos(t2) - s * 0.36 * Math.sin(t2)), -size * (s * Math.cos(t2) + c * 0.36 * Math.sin(t2))];
         ctx.beginPath();
         for (let i = 0; i <= 36; i++) {
@@ -46195,32 +46239,70 @@ function mountOrbitMark(canvas) {
         ctx.strokeStyle = colors2[n] + (layer ? "eb" : "54");
         ctx.lineWidth = (layer ? 1.8 : 1.04) * size / 30;
         ctx.stroke();
-        const theta = positions[n] + (phase - 1) * (4 + n);
+        const theta = positions[n] + tau * phase * (4 + n);
         if (Math.sin(theta) < 0 === Boolean(layer)) orb(...point(theta), size * 0.088, colors2[n]);
       }
     }
   };
-  const resize = new ResizeObserver(paint);
-  resize.observe(canvas);
-  const restart = (motion = true) => {
-    cancelAnimationFrame(raf);
-    raf = 0;
-    const start = performance.now();
-    if (reduced.matches || !motion) {
-      phase = 1;
-      paint();
+  const shouldAnimate = () => !destroyed && motion && !reduced.matches && !document.hidden && inView;
+  function stop2() {
+    if (raf !== null) {
+      cancelAnimationFrame(raf);
+      raf = null;
+    }
+    last2 = null;
+  }
+  function queue() {
+    if (raf === null && shouldAnimate()) raf = requestAnimationFrame(tick);
+  }
+  function tick(now) {
+    raf = null;
+    if (!shouldAnimate()) {
+      last2 = null;
       return;
     }
-    const tick = (now) => {
-      const f = Math.min(1, (now - start) / 1600);
-      phase = 1 - (1 - f) ** 3;
-      paint();
-      if (f < 1) raf = requestAnimationFrame(tick);
-      else raf = 0;
-    };
-    raf = requestAnimationFrame(tick);
+    if (last2 !== null) elapsed = (elapsed + Math.max(0, now - last2)) % orbitLoopMs;
+    last2 = now;
+    paint();
+    queue();
+  }
+  function sync() {
+    if (!shouldAnimate()) stop2();
+    if (!motion || reduced.matches) elapsed = 0;
+    paint();
+    queue();
+  }
+  const resize = new ResizeObserver(paint);
+  resize.observe(canvas);
+  const intersect2 = typeof IntersectionObserver === "function" ? new IntersectionObserver((entries) => {
+    const entry = entries.find((x) => x.target === canvas);
+    if (!entry) return;
+    inView = entry.isIntersecting;
+    sync();
+  }) : null;
+  intersect2?.observe(canvas);
+  document.addEventListener("visibilitychange", sync);
+  if (reduced.addEventListener) reduced.addEventListener("change", sync);
+  else reduced.addListener?.(sync);
+  return {
+    // Existing callers may invoke this during navigation or settings changes.
+    // Keep the phase and the single pending frame when motion is already enabled.
+    restart(next = true) {
+      if (destroyed) return;
+      motion = next;
+      sync();
+    },
+    destroy() {
+      if (destroyed) return;
+      destroyed = true;
+      stop2();
+      resize.disconnect();
+      intersect2?.disconnect();
+      document.removeEventListener("visibilitychange", sync);
+      if (reduced.removeEventListener) reduced.removeEventListener("change", sync);
+      else reduced.removeListener?.(sync);
+    }
   };
-  return { restart };
 }
 
 // site/study-data.js
