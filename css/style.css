@@ -1332,3 +1332,4 @@ textarea::placeholder {
     font-size: 0.79rem;
   }
 }
+#experiment-title:focus { outline: none; }

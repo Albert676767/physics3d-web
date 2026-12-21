@@ -1,4 +1,4 @@
-import { normalize, model } from "./physics.js";
+import { normalize, model } from "./physics.js?v=stand2";
 async function loadWasm() {
   const response = await fetch(new URL("../vendor/sql.wasm", import.meta.url));
   if (!response.ok) throw Error("Не удалось загрузить SQLite");

@@ -25,10 +25,10 @@ import {
   three_module_exports,
   MathUtils,
 } from "../vendor/three.js";
-import { makeSoftwareRenderer } from "./software-scene.js";
+import { makeSoftwareRenderer } from "./software-scene.js?v=stand2";
 import { makeRulers } from "./ruler-scene.js";
-import { extraScenes } from "./series-a.js";
-import { advancedScenes } from "./series-b.js";
+import { extraScenes } from "./series-a.js?v=stand2";
+import { advancedScenes } from "./series-b.js?v=stand2";
 
 function motionVelocity(id, p, time, simulation) {
   if (!(time >= 0 && time < simulation.duration)) return null;

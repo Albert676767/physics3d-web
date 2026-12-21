@@ -1,4 +1,4 @@
-import { normalize, model } from "./physics.js";
+import { normalize, model } from "./physics.js?v=stand2";
 let assignments = {
   "free-fall": {
     question: "Как воздух влияет на время падения двух шаров одинакового размера, но разной массы?",

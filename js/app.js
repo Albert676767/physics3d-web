@@ -1,8 +1,8 @@
 import { mountOrbitMark } from "./orbit-mark.js";
-import { specs, model, normalize, planets } from "./physics.js";
+import { specs, model, normalize, planets } from "./physics.js?v=stand2";
 import { mountStudy, openConverter } from "./study.js";
-import { conditions, resultFields, mountWorkflows } from "./lab-workflows.js";
-import { api } from "./browser-runs.js";
+import { conditions, resultFields, mountWorkflows } from "./lab-workflows.js?v=stand2";
+import { api } from "./browser-runs.js?v=stand2";
 import { hasRuler, rulerText } from "./ruler-metrics.js";
 const $ = (id) => document.getElementById(id);
 const formats = new Map();
@@ -828,8 +828,15 @@ function modal(title, message2, action2) {
   if (!$("dialog").open) $("dialog").showModal();
 }
 catalog();
+const launchURL = new URL(location.href);
+const requestedExperiment = launchURL.searchParams.get("experiment");
+if (!location.hash && Object.hasOwn(specs, requestedExperiment)) {
+  open(requestedExperiment);
+  launchURL.searchParams.delete("experiment");
+  window.history.replaceState(null, "", launchURL);
+}
 orbit.restart(prefs.motion);
-import("./scene.js")
+import("./scene.js?v=stand2")
   .then(({ makeScene: createScene }) => {
     sceneApi = createScene($("view"));
     $("scene-mode").hidden = !sceneApi.isSoftware;

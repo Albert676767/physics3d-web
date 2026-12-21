@@ -1,5 +1,5 @@
-import { extraSpecs, extraModels } from "./series-a.js";
-import { advancedSpecs, advancedModels } from "./series-b.js";
+import { extraSpecs, extraModels } from "./series-a.js?v=stand2";
+import { advancedSpecs, advancedModels } from "./series-b.js?v=stand2";
 let planets = {
   earth: { name: "Земля", g: 10 },
   moon: { name: "Луна", g: 1.62 },
