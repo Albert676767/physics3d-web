@@ -1,3 +1,4 @@
+import { preview, clearPreviews } from "./previews.js";
 import { mountOrbitMark } from "./orbit-mark.js";
 import { specs, model, normalize, planets } from "./physics.js?v=stand2";
 import { mountStudy, openConverter } from "./study.js";
@@ -130,6 +131,7 @@ function renderChips(host, options, selected, change) {
         change(id);
         [...host.children][id]?.focus();
       });
+      if (host.id === "topics") a.dataset.topic = id;
       a.setAttribute("aria-pressed", String(selected === id));
       return a;
     }),
@@ -152,6 +154,7 @@ function catalog() {
     catalogScroll = 0;
     catalog();
   });
+  clearPreviews();
   $("cards").replaceChildren();
   for (const [id, s] of Object.entries(specs)) {
     const [major, minor] = categoryMap[s.number - 1];
@@ -162,10 +165,18 @@ function catalog() {
     img.alt = "";
     img.loading = "lazy";
     const thumbnail = el("span", "thumbnail");
+    a.dataset.topic = major;
     thumbnail.append(img, el("b", "experiment-no", String(s.number).padStart(2, "0")));
+    preview(thumbnail, s.number - 1);
     a.append(
       thumbnail,
-      el("span", "eyebrow", (subs[major][minor] ?? s.topic).toUpperCase()),
+      el(
+        "span",
+        "eyebrow",
+        (subs[major][minor] ?? s.topic).toUpperCase() +
+          " / " +
+          ([1, 3, 6, 7, 20].includes(s.number) ? "7–9" : "10–11"),
+      ),
       el("strong", "", s.name),
       el("small", "", s.question),
     );
@@ -348,9 +359,18 @@ function pausePlayback() {
   state = "paused";
   buttons();
 }
+let speed = 1;
+$("speed").onclick = () => {
+  speed = speed === 0.25 ? 1 : speed / 2;
+  $("speed").textContent = String(speed).replace(".", ",") + "×";
+};
 function open(id, previous) {
   if (!Object.hasOwn(specs, id)) return;
   current = id;
+  speed = 1;
+  $("speed").textContent = "1×";
+  const number = specs[id].number;
+  $("experiment-meta").textContent = "№ " + number + " · " + groups[categoryMap[number - 1][0]];
   try {
     params = normalize(id, { ...specs[id].defaults, ...previous });
   } catch {
@@ -422,6 +442,7 @@ function controls() {
     const decimals2 = Math.max(0, (String(step).split(".")[1] ?? "").length);
     const render = () => {
       out.textContent = formatNumber(Number(input.value), decimals2) + " " + unit;
+      input.style.setProperty("--progress", ((Number(input.value) - min) / (max - min)) * 100 + "%");
       input.setAttribute("aria-valuetext", out.textContent);
     };
     input.oninput = () => {
@@ -534,7 +555,7 @@ function finishExperiment() {
 }
 function loop(now) {
   if (state !== "running") return;
-  if (last) t = Math.min(m.duration, t + Math.min(0.25, (now - last) / 1e3));
+  if (last) t = Math.min(m.duration, t + speed * Math.min(0.25, (now - last) / 1e3));
   last = now;
   if (t >= m.duration) {
     finishExperiment();
@@ -570,6 +591,7 @@ function redraw() {
   $("plot").parentElement.hidden = !m.plot;
   $("timeline-wrap").hidden = !m.plot || !m.duration;
   $("timeline").value = m.duration ? t / m.duration : 0;
+  $("timeline").style.setProperty("--progress", Number($("timeline").value) * 100 + "%");
   $("timeline").setAttribute("aria-valuetext", $("time").textContent);
   const a = m.at(t);
   const cells =

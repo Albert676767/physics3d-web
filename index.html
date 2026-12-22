@@ -6,9 +6,10 @@
     <meta name="theme-color" content="#101014" />
     <title>Физика в 3D</title>
     <link rel="icon" href="./img/atom.svg" />
-    <link rel="stylesheet" href="./css/style.css?v=stand2" />
+    <link rel="stylesheet" href="./css/style.css?v=unity3" />
+    <link rel="stylesheet" href="./css/app-theme.css?v=unity3" />
     <script defer src="./vendor/sql.js"></script>
-    <script type="module" src="./js/app.js?v=stand2"></script>
+    <script type="module" src="./js/app.js?v=unity3"></script>
   </head>
   <body>
     <noscript>Включите JavaScript, чтобы запускать опыты и просматривать историю.</noscript>
@@ -33,30 +34,39 @@
       </header>
       <nav class="nav" aria-label="Разделы">
         <button type="button" class="selected" id="nav-lab">
-          <b aria-hidden="true">3D</b>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M9 3h6m-5 0v7l-6 9q-1 2 2 2h12q3 0 2-2l-6-9V3M8 14h8" />
+          </svg>
           Опыты
         </button>
         <button type="button" id="nav-formulas">
-          <b aria-hidden="true">fₓ</b>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M16 4q-5-3-6 4l-2 9q-1 5-5 3M5 10h10m-1 4 6 6m0-6-6 6" />
+          </svg>
           Формулы
         </button>
         <button type="button" id="nav-exam">
-          <b aria-hidden="true">A⁺</b>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14" />
+          </svg>
           К экзамену
         </button>
         <button type="button" id="nav-assistant">
-          <b aria-hidden="true">?</b>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M4 4h16q2 0 2 2v10q0 2-2 2h-9l-6 4v-4H4q-2 0-2-2V6q0-2 2-2M7 10h10m-10 4h5" />
+          </svg>
           Помощник
         </button>
         <button type="button" id="nav-history">
-          <b aria-hidden="true">↶</b>
+          <svg aria-hidden="true" viewBox="0 0 24 24">
+            <path d="M3 5v6h6M3 11a9 9 0 1 1 2 7m7-11v6l4 2" />
+          </svg>
           История
         </button>
       </nav>
       <main id="main" tabindex="-1">
         <section id="catalog">
-          <h1>Выбери опыт</h1>
-          <p class="intro">Настрой параметры, запусти модель и посмотри, что изменится.</p>
+          <h1 class="catalog-title">Выбери опыт</h1>
           <div class="tabs" aria-label="Темы" id="topics"></div>
           <div class="tabs subtopics" id="subtopics" aria-label="Подразделы" hidden></div>
           <div class="cards" id="cards"></div>
@@ -64,6 +74,7 @@
         <section id="experiment" hidden>
           <div class="section-top">
             <button type="button" id="back">‹ Опыты</button>
+            <span id="experiment-meta"></span>
             <div class="action-row">
               <button type="button" id="instruments">Приборы</button>
               <button type="button" id="help">Справка</button>
@@ -75,6 +86,7 @@
               <div id="stage" class="stage">
                 <div class="stage-tools">
                   <span id="gravity"></span>
+                  <button type="button" id="speed" title="Скорость воспроизведения">1×</button>
                   <button type="button" id="camera">Сброс вида</button>
                 </div>
                 <div id="view" aria-label="Трёхмерная сцена"></div>
