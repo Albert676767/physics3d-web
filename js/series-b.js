@@ -789,7 +789,7 @@ const advancedScenes = {
         ropes[i].set([x, endY, 0], [x, endY - 0.82, 0]);
         vectors[i](
           [x, endY - 0.82 - mass * 0.085, 0.15],
-          [x, endY - 0.82 - mass * 0.085 - mass * 0.11, 0.15],
+          [x, endY - 0.82 - mass * 0.085 - mass * 0.22, 0.15],
         );
       });
     };

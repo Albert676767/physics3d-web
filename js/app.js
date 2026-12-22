@@ -57,7 +57,7 @@ try {
   }))
     if (allowed.includes(saved?.[key])) prefs[key] = saved[key];
 } catch {}
-const tools = { vectors: false, trace: false, ruler: false, meters: false };
+const tools = { vectors: true, trace: false, ruler: false, meters: false };
 function applyPrefs() {
   document.documentElement.dataset.theme = prefs.theme;
   document.querySelector('meta[name="theme-color"]').content =
@@ -858,7 +858,7 @@ if (!location.hash && Object.hasOwn(specs, requestedExperiment)) {
   window.history.replaceState(null, "", launchURL);
 }
 orbit.restart(prefs.motion);
-import("./scene.js?v=stand2")
+import("./scene.js?v=meters4")
   .then(({ makeScene: createScene }) => {
     sceneApi = createScene($("view"));
     $("scene-mode").hidden = !sceneApi.isSoftware;

@@ -13,7 +13,7 @@ function makeSoftwareRenderer() {
   function shape(v) {
     let x = edges.get(v);
     if (!x) {
-      const strong = new EdgesGeometry(v, 23);
+      const strong = new EdgesGeometry(v, v.type === "CylinderGeometry" ? 1 : 23);
       let points = strong.getAttribute("position");
       if (!points.count) {
         const wire = new WireframeGeometry(v);

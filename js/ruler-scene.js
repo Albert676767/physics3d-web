@@ -6,7 +6,7 @@ import {
   LineSegments,
   LineBasicMaterial,
 } from "../vendor/three.js";
-function rulerSegments(id, p, vals, { balls = [], marker, pivot, maxRange } = {}) {
+function rulerSegments(id, p, vals, { balls = [], startY, marker, pivot, maxRange } = {}) {
   const tape = (from2, to2, meters, scaleMeters, color = "#e6f4fb", tickSign = 1) => ({
     from: from2,
     to: to2,
@@ -21,7 +21,7 @@ function rulerSegments(id, p, vals, { balls = [], marker, pivot, maxRange } = {}
         lane = x2 + side * 0.5,
         depth = z2 + 0.2;
       return tape(
-        pos(lane, 0.23 + 3.7, depth),
+        pos(lane, startY, depth),
         pos(lane, y2, depth),
         Math.max(0, p.height - vals[i]),
         p.height,

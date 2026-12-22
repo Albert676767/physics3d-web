@@ -13,16 +13,17 @@ test("Свободное падение — стойка видна между �
     stand.update(height);
     assert.equal(stand.group.children.length, initialSize);
     const marks = stand.group.children.filter((part) => part.visible && part.name === "scale-tick");
-    assert.ok(marks.length >= height + 1);
+    assert.equal(marks.length, height + 1);
+    marks.forEach((tick, i) => assert.equal(tick.position.y, i));
+    assert.equal(pole.scale.y, height + 0.16);
     const top = marks.at(-1).position.y;
     const bottom = marks[0].position.y;
-    assert.ok(pole.position.y + pole.geometry.parameters.height / 2 >= top);
+    assert.ok(pole.position.y + pole.scale.y / 2 >= top);
     for (const medium of ["air", "vacuum"]) {
       const experiment = model("free-fall", { ...specs["free-fall"].defaults, height, medium });
-      for (const value of experiment.at(0)) assert.ok(Math.abs(stand.position(value) - top) < 1e-8);
-      for (const value of experiment.at(experiment.duration))
-        assert.equal(stand.position(value), bottom);
-      assert.ok(Math.abs(stand.position(height / 2) - (top + bottom) / 2) < 1e-8);
+      for (const value of experiment.at(0)) assert.ok(Math.abs(value - top) < 1e-8);
+      for (const value of experiment.at(experiment.duration)) assert.equal(value, bottom);
+      assert.ok(Math.abs(height / 2 - (top + bottom) / 2) < 1e-8);
     }
   }
 });

@@ -155,7 +155,7 @@ function stageCircuit(group2, tools, type) {
   }
   let plates = [];
   if (type === "ohm") {
-    box(group2, tools, 1.04, 0.45, 0.5, 0, 0.62, -1.05, "#224c65");
+    box(group2, tools, 1.04, 0.45, 0.5, 0, 0.62, -1.05, "#498bad");
     box(group2, tools, 0.12, 0.17, 0.22, -0.58, 0.62, -1.05, white);
     box(group2, tools, 0.12, 0.17, 0.22, 0.58, 0.62, -1.05, orange);
     label(group2, tools, 0, 1.02, -1.72, "−   Источник   +");
@@ -168,7 +168,7 @@ function stageCircuit(group2, tools, type) {
     wire([0.52, 0.42, -1.05], [0.23, 0.42, -1.05]);
     label(group2, tools, 0, 1.31, -1.61, "Конденсатор C");
     if (type === "capacitor") {
-      box(group2, tools, 0.42, 0.35, 0.84, -2.15, 0.58, 0, "#254f68");
+      box(group2, tools, 0.42, 0.35, 0.84, -2.15, 0.58, 0, "#498bad");
       label(group2, tools, -2.12, 1, 0, "Источник 12 В");
     }
   }
@@ -660,7 +660,7 @@ const extraScenes = {
       b.position.set(px2, py2, 0);
       b.rotation.z = -angle;
       normal2([px2, py2, 0.45], [px2 + s * 0.86, py2 + c * 0.86, 0.45], instruments2?.vectors !== false);
-      gravity([px2, py2, -0.4], [px2, py2 - 0.73, -0.4], instruments2?.vectors !== false);
+      gravity([px2, py2, 0.82], [px2, py2 - 0.73, 0.82], instruments2?.vectors !== false);
     };
   },
   spring(group2, tools) {
@@ -781,7 +781,8 @@ const extraScenes = {
   },
   "standing-wave"(group2, tools) {
     const baseline = rod(group2, tools, steel, 0.018),
-      wave = trace(group2, tools, blue, 145);
+      wave = trace(group2, tools, blue, 145),
+      envelope = trace(group2, tools, white, 145, 0.38);
     const left = box(group2, tools, 0.12, 1.4, 0.42, 0, 0.78, 0, steel),
       right = box(group2, tools, 0.12, 1.4, 0.42, 0, 0.78, 0, steel);
     const nodes = Array.from({ length: 6 }, () => ball(group2, tools, 0.09, 0, 1.44, 0.012, orange));
@@ -795,6 +796,7 @@ const extraScenes = {
         node2.visible = i <= p.harmonic;
         node2.position.x = x(i / p.harmonic);
       }
+      envelope((s) => [x(s), 1.44 - 0.63 * Math.sin(Math.PI * p.harmonic * s), 0]);
       wave((s) => [x(s), 1.44 + (vals[0] / 0.08) * 0.63 * Math.sin(Math.PI * p.harmonic * s), 0.026]);
     };
   },

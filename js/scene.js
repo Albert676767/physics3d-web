@@ -25,10 +25,10 @@ import {
   three_module_exports,
   MathUtils,
 } from "../vendor/three.js";
-import { makeSoftwareRenderer } from "./software-scene.js?v=stand2";
-import { makeRulers } from "./ruler-scene.js";
-import { extraScenes } from "./series-a.js?v=stand2";
-import { advancedScenes } from "./series-b.js?v=stand2";
+import { makeSoftwareRenderer } from "./software-scene.js?v=meters4";
+import { makeRulers } from "./ruler-scene.js?v=meters4";
+import { extraScenes } from "./series-a.js?v=meters4";
+import { advancedScenes } from "./series-b.js?v=meters4";
 
 function motionVelocity(id, p, time, simulation) {
   if (!(time >= 0 && time < simulation.duration)) return null;
@@ -65,13 +65,12 @@ function makeFreeFallGuides() {
   });
   return {
     group: guides,
-    update(balls, model2, time, tools) {
+    update(balls, model2, time, tools, startY) {
       const states = model2.bodiesAt(time);
       const maxSpeed = Math.max(model2.results.speedLight, model2.results.speedHeavy);
       impacts.forEach(({ trail, velocity }, i) => {
         const { x, y, z } = balls[i].position;
-        const startY = 0.23 + 3.7,
-          length = startY - y;
+        const length = startY - y;
         trail.visible = Boolean(tools.trace && length > 1e-5);
         trail.position.set(x, (startY + y) / 2, z);
         trail.scale.y = Math.max(1e-4, length);
@@ -86,66 +85,90 @@ function makeFreeFallGuides() {
     },
   };
 }
-// The scale marks displacement of each ball's centre from its landing position.
+// Unity uses metres. The scale reads the bottom of each sphere.
+const radius = 0.2;
 export function makeHeightStand() {
   const group = new Group();
-  const base = 0.23;
-  const span = 3.7;
-  const bar = (width, height, y, color) => {
-    const part = new Mesh(new BoxGeometry(width, height, 0.095), new MeshBasicMaterial({ color }));
+  const bar = (w, h, d, y, color) => {
+    const part = new Mesh(new BoxGeometry(w, h, d), new MeshBasicMaterial({ color }));
     part.position.set(0, y, 0);
     group.add(part);
     return part;
   };
-  bar(0.082, 4.05, 2.025, "#b2cbd8").name = "height-pole";
-  bar(0.58, 0.12, 0.06, "#8199a7").scale.z = 4;
-  const marks = Array.from({ length: 21 }, () => bar(0.24, 0.027, 0, "#ffe4b9"));
-  const labels = [0, 0.5, 1].map((fraction) => {
+  const pole = bar(0.044, 1, 0.044, 0.5, "#d6dbd3");
+  pole.name = "height-pole";
+  bar(0.38, 0.12, 0.35, 0.06, "#ff902e");
+  const ticks = Array.from({ length: 21 }, (_, i) => {
+    const tick = bar(i % 5 === 0 ? 0.43 : 0.18, 0.025, 0.025, i, "#d6dbd3");
+    tick.name = "scale-tick";
+    return tick;
+  });
+  const labels = ticks.map((_, i) => {
     if (typeof document === "undefined") return null;
     const canvas = document.createElement("canvas");
-    canvas.width = 224;
-    canvas.height = 96;
-    const texture = new three_module_exports.CanvasTexture(canvas);
-    texture.colorSpace = three_module_exports.SRGBColorSpace;
+    canvas.width = 128;
+    canvas.height = 48;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#eef7f7";
+    ctx.font = "600 39px system-ui";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(i + " м", 64, 24);
+    const map = new three_module_exports.CanvasTexture(canvas);
+    map.colorSpace = three_module_exports.SRGBColorSpace;
     const label = new three_module_exports.Sprite(
-      new three_module_exports.SpriteMaterial({
-        map: texture,
-        transparent: true,
-        depthWrite: false,
-      }),
+      new three_module_exports.SpriteMaterial({ map, depthWrite: false, depthTest: false }),
     );
-    label.position.set(0.65, base + fraction * span, 0);
-    label.scale.set(0.86, 0.369, 1);
-    label.userData.labelWidth = 37;
+    label.userData.labelWidth = 36;
+    label.renderOrder = 10;
     group.add(label);
-    return { fraction, texture, ctx: canvas.getContext("2d") };
+    return label;
   });
-  let height;
+  let height = 0;
   function update(meters) {
-    if (height === meters) return;
+    if (height === meters) return false;
     height = meters;
-    const divisions = meters <= 5 ? meters * 4 : meters <= 10 ? meters * 2 : meters;
-    marks.forEach((mark, i) => {
-      mark.name = "scale-tick";
-      mark.visible = i <= divisions;
-      mark.position.y = base + (span * i) / divisions;
-      mark.scale.x = i % (divisions / meters) === 0 ? 1.65 : 0.75;
-      mark.position.z = 0.02;
-    });
-    for (const item of labels) {
-      if (!item?.ctx) continue;
-      const { ctx, texture, fraction } = item;
-      ctx.fillStyle = "#182c37";
-      ctx.fillRect(0, 0, 224, 96);
-      ctx.fillStyle = "#fff1d2";
-      ctx.font = "600 64px system-ui";
-      ctx.textAlign = "center";
-      ctx.textBaseline = "middle";
-      ctx.fillText((fraction * meters).toLocaleString("ru-RU") + " м", 112, 48, 212);
-      texture.needsUpdate = true;
-    }
+    pole.scale.y = height + 0.16;
+    pole.position.y = pole.scale.y / 2;
+    ticks.forEach((tick, i) => (tick.visible = i <= height));
+    return true;
   }
-  return { group, update, position: (value) => base + (span * value) / height };
+  function layout(camera, w, h) {
+    camera.updateMatrixWorld();
+    const pixels =
+      (h * camera.projectionMatrix.elements[5]) /
+      (2 * camera.position.distanceTo(new Vector3(0, height / 2, 0)));
+    pole.scale.x = pole.scale.z = Math.max(1, 1.5 / (0.044 * pixels));
+    let last = -Infinity;
+    labels.forEach((label, i) => {
+      const tick = ticks[i];
+      tick.scale.y = Math.max(1, 1.25 / (0.025 * pixels));
+      tick.scale.x = Math.max(1, (i % 5 === 0 ? 16 : 9) / (tick.geometry.parameters.width * pixels));
+      const p = label.position.copy(tick.position).project(camera);
+      const y = (p.y * h) / 2;
+      label.visible =
+        tick.visible &&
+        (height <= 10 || i % 2 === 0) &&
+        Math.abs(p.y) < 0.96 &&
+        p.x < 0.76 &&
+        p.x > -0.95 &&
+        y - last >= 12;
+      if (!label.visible) return;
+      last = y;
+      p.x += (2 * (pixels < 45 ? Math.max(31, pixels + 23) : Math.max(22, pixels * 0.22 + 15))) / w;
+      p.unproject(camera);
+      const unit = (2 * camera.position.distanceTo(p)) / (h * camera.projectionMatrix.elements[5]);
+      label.scale.set(36 * unit, 13.5 * unit, 1);
+    });
+  }
+  return {
+    group,
+    update,
+    layout,
+    get height() {
+      return height;
+    },
+  };
 }
 function makeScene(host) {
   let renderer;
@@ -215,8 +238,10 @@ function makeScene(host) {
       simulation.dispose();
     }
   }
-  const a = geo(new SphereGeometry(0.23, 24, 16), "#18b5f5"),
-    b = geo(new SphereGeometry(0.23, 24, 16), "#ff892d");
+  const a = geo(new SphereGeometry(radius, 24, 16), "#18b5f5"),
+    b = geo(new SphereGeometry(radius, 24, 16), "#ff892d");
+  // Scale the visible spheres around their contact points on small screens.
+  for (const ball of [a, b]) ball.geometry.translate(0, radius, 0);
   fallGroup.add(a, b);
   const stand = makeHeightStand();
   fallGroup.add(stand.group);
@@ -252,6 +277,16 @@ function makeScene(host) {
       camera.zoom = Math.min(1, camera.aspect / 1.08);
       camera.updateProjectionMatrix();
     }
+    if (fallGroup.visible && stand.height) {
+      const half = Math.max(stand.height * 0.58 + 1.1, 3 / camera.aspect);
+      camera.fov = MathUtils.radToDeg(2 * Math.atan(half / 32));
+      camera.zoom = 1;
+      camera.updateProjectionMatrix();
+      const pixelsPerMeter =
+        (h * camera.projectionMatrix.elements[5]) / (2 * camera.position.distanceTo(ctrl.target));
+      for (const ball of [a, b]) ball.scale.setScalar(Math.max(1, 4.5 / (radius * pixelsPerMeter)));
+      stand.layout(camera, w, h);
+    }
     renderer.render(scene, camera);
   };
   let previous = "";
@@ -276,9 +311,25 @@ function makeScene(host) {
         : ["spring", "projectile", "standing-wave"].includes(previous)
           ? 1.2
           : 1.95;
-    const distance = circuits ? 7.6 : 8.5;
-    const direction = circuits ? [0, 0.88, 0.54] : front ? [0, 0.16, 1] : [0.31, 0.27, 1];
-    ctrl.target.set(0, targetY, 0);
+    const falling = previous === "free-fall";
+    ctrl.minDistance = falling ? 16 : 3;
+    ctrl.maxDistance = falling ? 64 : 20;
+    camera.fov = 42;
+    camera.zoom = Math.min(1, camera.aspect / 1.08);
+    camera.updateProjectionMatrix();
+    platform.scale.set(falling ? 5.3 / 7 : 1, 1, falling ? 2.7 / 4.6 : 1);
+    grid.scale.set(falling ? 0.82 : 1, 1, falling ? 0.4 : 0.72);
+    const distance = falling ? 32 : previous === "diffraction" ? 9.35 : circuits ? 7.6 : 8.5;
+    const direction = falling
+      ? [0, 0.245, 1]
+      : previous === "diffraction"
+        ? [-0.49, 0.22, 1]
+        : circuits
+          ? [0, 0.88, 0.54]
+          : front
+            ? [0, 0.16, 1]
+            : [0.31, 0.27, 1];
+    ctrl.target.set(0, falling ? stand.height / 2 : targetY, 0);
     camera.position
       .set(...direction)
       .normalize()
@@ -297,6 +348,7 @@ function makeScene(host) {
       render();
     },
     draw(id, p, vals, time, simulation, tools) {
+      let reframe = false;
       const changed = previous !== id;
       fallGroup.visible = id === "free-fall";
       swingGroup.visible = id === "pendulum";
@@ -308,10 +360,10 @@ function makeScene(host) {
         lastT = 0;
       }
       if (fallGroup.visible) {
-        stand.update(p.height);
-        a.position.set(-1.55, stand.position(vals[0]), 0);
-        b.position.set(1.55, stand.position(vals[1]), 0);
-        fallGuides.update([a, b], simulation, time, tools);
+        reframe = stand.update(p.height);
+        a.position.set(-1, vals[0], 0);
+        b.position.set(1, vals[1], 0);
+        fallGuides.update([a, b], simulation, time, tools, p.height);
       } else if (swingGroup.visible) {
         const len = p.length * 1.72;
         line.position.y = -len / 2;
@@ -332,6 +384,7 @@ function makeScene(host) {
         p,
         vals,
         {
+          startY: p.height,
           balls: [a.position, b.position],
           marker,
           pivot: arm.position,
@@ -362,7 +415,7 @@ function makeScene(host) {
       }
       lastT = time;
       trail.visible = tools.trace && motion && pointCount > 1;
-      if (changed) {
+      if (changed || reframe) {
         previous = id;
         reset();
       } else render();
