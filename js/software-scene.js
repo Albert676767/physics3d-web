@@ -1,4 +1,4 @@
-import { Matrix4, Vector3, EdgesGeometry, WireframeGeometry } from "../vendor/three.js";
+import { BufferAttribute, Matrix4, Vector3, EdgesGeometry, WireframeGeometry } from "../vendor/three.js";
 function makeSoftwareRenderer() {
   const domElement = document.createElement("canvas"),
     ctx = domElement.getContext("2d", { alpha: false });
@@ -13,6 +13,17 @@ function makeSoftwareRenderer() {
   function shape(v) {
     let x = edges.get(v);
     if (!x) {
+      if (v.type === "TubeGeometry") {
+        // Draw a continuous centreline instead of clipping the mesh wireframe.
+        const { path, tubularSegments } = v.parameters;
+        const samples = path.getSpacedPoints(tubularSegments);
+        const coords = [];
+        for (let i = 1; i < samples.length; i++)
+          coords.push(...samples[i - 1].toArray(), ...samples[i].toArray());
+        x = new BufferAttribute(new Float32Array(coords), 3);
+        edges.set(v, x);
+        return x;
+      }
       const strong = new EdgesGeometry(v, v.type === "CylinderGeometry" ? 1 : 23);
       let points = strong.getAttribute("position");
       if (!points.count) {
@@ -128,8 +139,12 @@ function makeSoftwareRenderer() {
       camera.updateMatrixWorld();
       clip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.fillStyle = scene.background?.getStyle?.() ?? "#253a46";
-      ctx.fillRect(0, 0, w, h);
+      ctx.globalAlpha = 1;
+      if (scene.background?.image) ctx.drawImage(scene.background.image, 0, 0, w, h);
+      else {
+        ctx.fillStyle = scene.background?.getStyle?.() ?? "#253a46";
+        ctx.fillRect(0, 0, w, h);
+      }
       const items = [];
       scene.traverseVisible((obj) => {
         if (!obj.isMesh && !obj.isLine && !obj.isSprite) return;
@@ -190,6 +205,20 @@ function makeSoftwareRenderer() {
             y = ((1 - (pr[5] * c.y - pr[9] * z + pr[13]) / div) * h) / 2;
           if (x + radius >= 0 && x - radius <= w && y + radius >= 0 && y - radius <= h) {
             ctx.beginPath();
+            if (radius > 3) {
+              const shade = ctx.createRadialGradient(
+                x - 0.32 * radius,
+                y - 0.45 * radius,
+                0,
+                x,
+                y,
+                radius,
+              );
+              shade.addColorStop(0, "#eefcff");
+              shade.addColorStop(0.32, ctx.fillStyle);
+              shade.addColorStop(1, mat.color.clone().multiplyScalar(0.33).getStyle());
+              ctx.fillStyle = shade;
+            }
             ctx.arc(x, y, radius, 0, 2 * Math.PI);
             ctx.fill();
           }
@@ -197,10 +226,8 @@ function makeSoftwareRenderer() {
         }
         const points = obj.isMesh ? shape(geo) : p;
         const byPairs = obj.isMesh || obj.isLineSegments,
-          limit = byPairs
-            ? Math.min(points.count - 1, 520)
-            : Math.min(points.count, geo.drawRange.count) - 1;
-        ctx.lineWidth = obj.isMesh ? 1.35 : 1;
+          limit = byPairs ? points.count - 1 : Math.min(points.count, geo.drawRange.count) - 1;
+        ctx.lineWidth = geo.type === "TubeGeometry" ? 3 : obj.isMesh ? 1.35 : 1;
         ctx.beginPath();
         for (let i = 0; i < limit; i += byPairs ? 2 : 1) {
           strokeSegment(points, i, simulation);

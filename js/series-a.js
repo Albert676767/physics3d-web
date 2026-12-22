@@ -121,94 +121,79 @@ function label(group2, { T }, x, y, z, initial, textColor = "#edf7ff") {
 }
 function stageCircuit(group2, tools, type) {
   const { T, geo } = tools;
-  const wireColor = "#ced6da";
-  box(group2, tools, 5.8, 0.12, 3, 0, 0.24, 0, "#1f333e");
-  const corners = [
-    [-2.15, 0.42, 1.05],
-    [2.15, 0.42, 1.05],
-    [2.15, 0.42, -1.05],
-    [-2.15, 0.42, -1.05],
-  ];
-  function wire(a, b) {
-    rod(group2, tools, wireColor, 0.035)(a, b);
-  }
-  wire(corners[0], [-0.65, 0.42, 1.05]);
-  wire([0.65, 0.42, 1.05], corners[1]);
-  wire(corners[1], corners[2]);
-  wire(corners[3], corners[0]);
-  wire(corners[2], [0.52, 0.42, -1.05]);
-  wire([-0.52, 0.42, -1.05], corners[3]);
-  let body;
-  if (type === "lc") {
-    const coil = trace(group2, tools, orange, 100);
-    coil((s) => [
-      (s - 0.5) * 1.3,
-      0.52 + Math.sin(s * 10 * Math.PI) * 0.17,
-      1.05 + Math.cos(s * 10 * Math.PI) * 0.17,
-    ]);
-    label(group2, tools, 0, 0.64, 1.78, "Катушка L");
-  } else {
-    body = box(group2, tools, 1.3, 0.35, 0.36, 0, 0.56, 1.05, orange);
-    for (const x of [-0.36, -0.16, 0.19, 0.38])
-      box(group2, tools, 0.055, 0.38, 0.38, x, 0.56, 1.05, x > 0 ? blue : dark);
-    label(group2, tools, 0, 0.64, 1.78, "Резистор R");
-  }
-  let plates = [];
-  if (type === "ohm") {
-    box(group2, tools, 1.04, 0.45, 0.5, 0, 0.62, -1.05, "#498bad");
-    box(group2, tools, 0.12, 0.17, 0.22, -0.58, 0.62, -1.05, white);
-    box(group2, tools, 0.12, 0.17, 0.22, 0.58, 0.62, -1.05, orange);
-    label(group2, tools, 0, 1.02, -1.72, "−   Источник   +");
-  } else {
-    plates = [
-      box(group2, tools, 0.1, 0.76, 0.62, -0.23, 0.82, -1.05, blue),
-      box(group2, tools, 0.1, 0.76, 0.62, 0.23, 0.82, -1.05, orange),
-    ];
-    wire([-0.52, 0.42, -1.05], [-0.23, 0.42, -1.05]);
-    wire([0.52, 0.42, -1.05], [0.23, 0.42, -1.05]);
-    label(group2, tools, 0, 1.31, -1.61, "Конденсатор C");
-    if (type === "capacitor") {
-      box(group2, tools, 0.42, 0.35, 0.84, -2.15, 0.58, 0, "#498bad");
-      label(group2, tools, -2.12, 1, 0, "Источник 12 В");
+
+  const rail = 1.8,
+    bottom = 0.45,
+    top = 2.65;
+  const lc = type === "lc",
+    cap = type !== "ohm",
+    plates = [];
+  const solid = (w, h, d, x, y, z, color) => {
+    const part = box(group2, tools, w, h, d, x, y, z, color);
+    part.userData.softwareTint = true;
+    return part;
+  };
+  const wire = (x, y, x2, y2) => rod(group2, tools, "#c7d7de", 0.037)([x, y, 0], [x2, y2, 0]);
+  for (const side of [-1, 1]) {
+    const x = side * rail;
+    solid(0.28, 0.46, 0.34, x, 0.23, 0, steel);
+    for (const y of [bottom, top]) {
+      wire(x, y, side * (y === top ? 0.84 : lc ? 0.18 : 0.61), y);
+      ball(group2, tools, 0.09, x, y, 0, orange);
     }
+    if (side === 1 && cap) {
+      for (const y of [1.74, 1.36]) {
+        wire(x, y, x, y > 1.55 ? top : bottom);
+        solid(0.82, 0.09, 0.84, x, y, 0, "#a4b9c3");
+        plates.push(solid(0.8, 0.09, 0.03, x, y, 0.436, orange));
+      }
+    } else wire(x, bottom, x, top);
   }
-  const dots = Array.from({ length: 16 }, (_, i) => {
-    const dot = ball(group2, tools, 0.087, 0, 0, 0, teal);
+  let body;
+  if (lc) {
+    const points = Array.from({ length: 193 }, (_, i) => {
+      const u = i / 192,
+        r = 0.29 * Math.min(1, 20 * u, 20 * (1 - u)),
+        angle = 16 * Math.PI * u;
+      return new T.Vector3((u - 0.5) * 1.68, top + r * Math.sin(angle), r * Math.cos(angle));
+    });
+    const coil = geo(new T.TubeGeometry(new T.CatmullRomCurve3(points), 192, 0.038, 8, false), orange);
+    coil.name = "coil";
+    group2.add(coil);
+  } else {
+    body = solid(1.7, 0.45, 0.45, 0, top, 0, orange);
+    for (let i = 0; i < 4; i++)
+      solid(0.09, 0.47, 0.47, -0.55 + i * 0.33, top, 0, i === 3 ? white : dark);
+  }
+  if (lc) solid(0.38, 0.22, 0.28, 0, bottom, 0, dark);
+  else {
+    solid(1.24, 0.59, 0.54, 0, bottom, 0, "#18232b");
+    solid(0.26, 0.06, 0.04, -0.32, bottom, 0.29, orange);
+    solid(0.06, 0.26, 0.04, -0.32, bottom, 0.29, orange);
+    solid(0.26, 0.06, 0.04, 0.32, bottom, 0.29, blue);
+  }
+  const dots = Array.from({ length: 18 }, (_, i) => {
+    const dot = ball(group2, tools, 0.066, 0, 0, 0, teal);
     dot.name = "current-marker-" + i;
     return dot;
   });
-  const weakColor = new T.Color("#62aa9c"),
-    strongColor = new T.Color(teal);
   const progress = (phase, level, started = true) => {
-    const x = 2.15,
-      z = 1.05,
-      length = 4 * (x + z);
-    const strength = Math.sqrt(lim(level, 1)),
-      scale = 0.56 + 0.44 * strength;
-    for (const [i, dot] of dots.entries()) {
-      let s = ((((i / dots.length + phase) % 1) + 1) % 1) * length;
-      let a, b;
-      if (s < 2 * x) {
-        a = x - s;
-        b = 1.05;
-      } else if ((s -= 2 * x) < 2 * z) {
-        a = -x;
-        b = z - s;
-      } else if ((s -= 2 * z) < 2 * x) {
-        a = -x + s;
-        b = -z;
-      } else {
-        a = x;
-        b = -z + s - 2 * x;
-      }
-      const gap =
-        (Math.abs(a) < 0.74 && Math.abs(b) > 1.03) ||
-        (type === "capacitor" && a === -x && Math.abs(b) < 0.47);
-      dot.position.set(a, 0.52, b);
-      dot.scale.setScalar(scale);
-      dot.visible = started && !gap;
-      dot.material.color.copy(weakColor).lerp(strongColor, strength);
-    }
+    const strength = Math.sqrt(lim(level, 1));
+    dots.forEach((dot, i) => {
+      const d = ((((i / dots.length + phase) % 1) + 1) % 1) * 11.6;
+      const x = d < 3.6 ? rail - d : d < 5.8 ? -rail : d < 9.4 ? d - 5.8 - rail : rail;
+      const y = d < 3.6 ? bottom : d < 5.8 ? bottom + d - 3.6 : d < 9.4 ? top : top - d + 9.4;
+      dot.position.set(x, y, 0.09);
+      dot.scale.setScalar(0.38 + 0.62 * strength);
+      dot.visible =
+        started &&
+        strength > 1e-5 &&
+        !(cap && x === rail && Math.abs(y - 1.55) < 0.3) &&
+        !(y === bottom && Math.abs(x) < (lc ? 0.23 : 0.69)) &&
+        !(y === top && Math.abs(x) < 0.9);
+      dot.material.emissive.set(teal);
+      dot.material.emissiveIntensity = strength * 0.36;
+    });
   };
   return { body, plates, progress };
 }
@@ -670,15 +655,21 @@ const extraScenes = {
     box(group2, tools, 0.06, 0.02, 1.12, 1.22, 0.3, 0, teal);
     const block = box(group2, tools, 0.62, 0.64, 0.65, 0, 0.72, 0, orange);
     group2.userData.traceTarget = block;
-    const helix = trace(group2, tools, blue, 149);
+
+    block.userData.softwareTint = true;
+    const { T, geo } = tools;
+    const points = Array.from({ length: 241 }, (_, i) => {
+      const u = i / 240,
+        angle = 20 * Math.PI * u;
+      return new T.Vector3(3.34 * u, 0.22 * Math.sin(angle), 0.22 * Math.cos(angle));
+    });
+    const helix = geo(new T.TubeGeometry(new T.CatmullRomCurve3(points), 240, 0.026, 8, false), blue);
+    helix.position.set(-2.44, 0.72, 0);
+    group2.add(helix);
     return (_p, vals) => {
       const x = 1.22 + vals[0] * 5.4;
       block.position.x = x;
-      helix((s) => [
-        -2.43 + s * (x - 0.31 + 2.43),
-        0.72 + 0.22 * Math.sin(s * 20 * Math.PI),
-        0.22 * Math.cos(s * 20 * Math.PI),
-      ]);
+      helix.scale.x = (x - 0.31 - helix.position.x) / 3.34;
     };
   },
   buoyancy(group2, tools) {
@@ -713,10 +704,10 @@ const extraScenes = {
   },
   ohm(group2, tools) {
     const { body, progress } = stageCircuit(group2, tools, "ohm");
-    const heat = label(group2, tools, 0, 0.8, 0, "Q = 0 Дж", orange);
+    const heat = label(group2, tools, 0, 1.55, 0, "Q = 0 Дж", orange);
     return (p, vals, t2) => {
       const current2 = vals[1];
-      progress(t2 * Math.min(0.8, 0.19 + 0.16 * current2), Math.min(1, current2), t2 > 0);
+      progress(t2 * Math.sqrt(current2) * 0.17, Math.min(1, current2), t2 > 0);
       body.material.emissive.set(orange);
       body.material.emissiveIntensity = Math.min(0.68, vals[0] / 130);
       heat("Q = " + vals[0].toLocaleString("ru-RU", { maximumFractionDigits: 1 }) + " Дж");
@@ -726,19 +717,20 @@ const extraScenes = {
     const { plates, progress } = stageCircuit(group2, tools, "capacitor");
     const { T } = tools,
       pale = new T.Color(steel),
-      chargeColors = [new T.Color(blue), new T.Color(orange)];
-    const voltage = label(group2, tools, 1.58, 0.95, -0.07, "0,00 В", blue);
-    const current2 = label(group2, tools, -0.18, 0.88, 0.08, "Ток после запуска", teal);
+      chargeColors = [new T.Color(orange), new T.Color(blue)];
+    const voltage = label(group2, tools, 0, 1.25, 0, "0,00 В", blue);
+    const current2 = label(group2, tools, 0, 1.86, 0, "Ток после запуска", teal);
     return (p, vals, t2) => {
       const q = lim(vals[0] / 12, 1),
         relative = lim((vals[1] * p.resistance) / 12, 1);
       const ended = q >= 1 - Math.exp(-5) - 1e-10;
       plates.forEach((plate, i) => {
+        plate.scale.x = q;
         plate.material.color.copy(pale).lerp(chargeColors[i], q);
         plate.material.emissive.copy(chargeColors[i]);
         plate.material.emissiveIntensity = q * 0.55;
       });
-      progress(q * 0.65, relative, t2 > 0);
+      progress(q * 1.3, relative, t2 > 0);
       current2(
         t2 > 0
           ? (ended ? "Ток ≈ " : "Ток ") +
@@ -753,19 +745,20 @@ const extraScenes = {
   },
   lc(group2, tools) {
     const { plates, progress } = stageCircuit(group2, tools, "lc");
-    const voltage = label(group2, tools, 1.61, 0.95, -0.07, "6,00 В");
-    const current2 = label(group2, tools, -0.18, 0.88, 0.08, "Ток: 0 мА", teal);
+    const voltage = label(group2, tools, 0, 1.25, 0, "6,00 В");
+    const current2 = label(group2, tools, 0, 1.86, 0, "Ток: 0 мА", teal);
     return (p, vals, t2) => {
       const pos2 = vals[0] >= 0;
       const peak = 6 * Math.sqrt((p.capacitance * 1e-6) / (p.inductance * 1e-3)),
         relative = Math.abs(vals[1]) / peak;
       plates.forEach((plate, i) => {
-        const color = (i === 0) === pos2 ? blue : orange;
+        plate.scale.x = Math.abs(vals[0]) / 6;
+        const color = (i === 0) === pos2 ? orange : blue;
         plate.material.color.set(color);
         plate.material.emissive.set(color);
         plate.material.emissiveIntensity = (0.58 * Math.abs(vals[0])) / 6;
       });
-      progress((1 - vals[0] / 6) * 0.18, relative, t2 > 0);
+      progress((1 - vals[0] / 6) * -0.28, relative, t2 > 0);
       current2(
         relative < 1e-6
           ? "Ток: 0 мА"

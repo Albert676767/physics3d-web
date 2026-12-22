@@ -49,7 +49,7 @@ function rulerSegments(id, p, vals, { balls = [], startY, marker, pivot, maxRang
   }
   if (id === "spring") {
     const depth = z + 0.65,
-      height = y + 0.24;
+      height = y + 0.74;
     return [tape(pos(1.22, height, depth), pos(x, height, depth), vals[0], 0.15)];
   }
   return [];

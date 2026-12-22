@@ -858,7 +858,7 @@ if (!location.hash && Object.hasOwn(specs, requestedExperiment)) {
   window.history.replaceState(null, "", launchURL);
 }
 orbit.restart(prefs.motion);
-import("./scene.js?v=meters4")
+import("./scene.js?v=studio5")
   .then(({ makeScene: createScene }) => {
     sceneApi = createScene($("view"));
     $("scene-mode").hidden = !sceneApi.isSoftware;

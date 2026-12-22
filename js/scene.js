@@ -25,10 +25,10 @@ import {
   three_module_exports,
   MathUtils,
 } from "../vendor/three.js";
-import { makeSoftwareRenderer } from "./software-scene.js?v=meters4";
-import { makeRulers } from "./ruler-scene.js?v=meters4";
-import { extraScenes } from "./series-a.js?v=meters4";
-import { advancedScenes } from "./series-b.js?v=meters4";
+import { makeSoftwareRenderer } from "./software-scene.js?v=studio5";
+import { makeRulers } from "./ruler-scene.js?v=studio5";
+import { extraScenes } from "./series-a.js?v=studio5";
+import { advancedScenes } from "./series-b.js?v=studio5";
 
 function motionVelocity(id, p, time, simulation) {
   if (!(time >= 0 && time < simulation.duration)) return null;
@@ -180,25 +180,49 @@ function makeScene(host) {
   renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
   host.append(renderer.domElement);
   const scene = new Scene();
-  scene.background = new Color("#253a46");
+
+  // Sample the radial studio backdrop once, using the LabGloss falloff.
+  const background = document.createElement("canvas");
+  background.width = background.height = 512;
+  const ctx = background.getContext("2d");
+  const glow = ctx.createRadialGradient(195, 215, 0, 195, 215, 331);
+  for (let i = 0; i <= 16; i++) {
+    const t = i / 16;
+    glow.addColorStop(
+      t,
+      "rgb(" + [61 - 40 * t * t, 83 - 52 * t * t, 93 - 55 * t * t].map(Math.round).join(",") + ")",
+    );
+  }
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, 512, 512);
+  scene.background = new three_module_exports.CanvasTexture(background);
+  scene.background.colorSpace = three_module_exports.SRGBColorSpace;
+
   const camera = new PerspectiveCamera(42, 1, 0.1, 100),
     ctrl = new OrbitControls(camera, renderer.domElement);
   ctrl.minDistance = 3;
   ctrl.maxDistance = 20;
   ctrl.maxPolarAngle = Math.PI * 0.5;
   ctrl.enablePan = false;
-  const light = new DirectionalLight("#f0f7ff", 2.8);
+  const light = new DirectionalLight("#fff5e8", 3.15);
   light.position.set(-4, 7, 5);
-  scene.add(light, new HemisphereLight("#a9dfff", "#293038", 1.8));
-  const geo = (g, color) => new Mesh(g, new MeshStandardMaterial({ color, roughness: 0.5 }));
-  const platform = geo(new BoxGeometry(7, 0.13, 4.6), "#344d59");
+  const rim = new DirectionalLight("#b5e5ff", 2.4);
+  rim.position.set(4, 3, -4);
+  scene.add(light, rim, new HemisphereLight("#c6edff", "#475364", 1.3));
+  const geo = (g, color) => new Mesh(g, new MeshStandardMaterial({ color, roughness: 0.31 }));
+  const platform = geo(new BoxGeometry(7, 0.13, 4.6), "#293942");
   platform.position.y = -0.09;
+  const trim = new three_module_exports.LineSegments(
+    new three_module_exports.EdgesGeometry(platform.geometry),
+    new LineBasicMaterial({ color: "#829ca6", transparent: true, opacity: 0.65 }),
+  );
+  platform.add(trim);
   scene.add(platform);
   const grid = new GridHelper(6, 16, "#7395a4", "#4c6978");
   grid.position.y = 3e-3;
   grid.scale.z = 0.72;
   grid.material.transparent = true;
-  grid.material.opacity = renderer.isSoftware ? 0.09 : 0.65;
+  grid.material.opacity = renderer.isSoftware ? 0.09 : 0.42;
   grid.userData.floorGrid = true;
   scene.add(grid);
   const fallGroup = new Group(),
@@ -218,6 +242,20 @@ function makeScene(host) {
   const rulers = makeRulers();
   overlays.add(rulers.group);
   const vector = new ArrowHelper(new Vector3(0, -1, 0), new Vector3(0, 2, 0), 1, "#ff912f", 0.2, 0.12);
+  // A solid shaft remains legible even with the instrument ruler enabled.
+  vector.line.visible = false;
+  const shaft = new Mesh(
+    new CylinderGeometry(0.024, 0.024, 1, 10),
+    new MeshBasicMaterial({ color: "#ffb355" }),
+  );
+  vector.cone.material.color.set("#ffb355");
+  for (const part of [shaft, vector.cone]) {
+    part.material.transparent = true;
+    part.material.depthWrite = false;
+    part.material.depthTest = false;
+    part.renderOrder = 8;
+  }
+  vector.add(shaft);
   overlays.add(vector);
   let updateOther,
     pointCount = 0,
@@ -305,7 +343,7 @@ function makeScene(host) {
       "reflection",
     ].includes(previous);
     const targetY = circuits
-      ? 0.6
+      ? 1.55
       : previous === "reflection"
         ? 2.45
         : ["spring", "projectile", "standing-wave"].includes(previous)
@@ -317,15 +355,19 @@ function makeScene(host) {
     camera.fov = 42;
     camera.zoom = Math.min(1, camera.aspect / 1.08);
     camera.updateProjectionMatrix();
-    platform.scale.set(falling ? 5.3 / 7 : 1, 1, falling ? 2.7 / 4.6 : 1);
-    grid.scale.set(falling ? 0.82 : 1, 1, falling ? 0.4 : 0.72);
-    const distance = falling ? 32 : previous === "diffraction" ? 9.35 : circuits ? 7.6 : 8.5;
+    platform.scale.set(
+      falling ? 5.3 / 7 : circuits ? 0.73 : 1,
+      1,
+      falling ? 2.7 / 4.6 : circuits ? 0.51 : 1,
+    );
+    grid.scale.set(falling ? 0.82 : circuits ? 0.8 : 1, 1, falling ? 0.4 : circuits ? 0.35 : 0.72);
+    const distance = falling ? 32 : previous === "diffraction" ? 9.35 : circuits ? 6.65 : 8.5;
     const direction = falling
       ? [0, 0.245, 1]
       : previous === "diffraction"
         ? [-0.49, 0.22, 1]
         : circuits
-          ? [0, 0.88, 0.54]
+          ? [0.18, 0.24, 1]
           : front
             ? [0, 0.16, 1]
             : [0.31, 0.27, 1];
@@ -398,10 +440,14 @@ function makeScene(host) {
       if (vector.visible) {
         vector.position.copy(marker);
         vector.position.z += 0.32;
+        if (id === "spring") vector.position.y += 1.02;
         vector.setDirection(new Vector3(velocity[0] / speed, velocity[1] / speed, 0));
         const length =
           0.94 * Math.min(1, speed / (id === "projectile" ? p.speed : id === "pendulum" ? 1.1 : 2.1));
-        vector.setLength(length, Math.min(0.18, length * 0.42), Math.min(0.105, length * 0.35));
+        const head = Math.min(0.21, length * 0.42);
+        shaft.scale.y = length - head * 0.88;
+        shaft.position.y = shaft.scale.y / 2;
+        vector.setLength(length, head, Math.min(0.17, length * 0.42));
       }
       if (!tools.trace || time === 0 || time < lastT) pointCount = 0;
       if (tools.trace && motion && time > lastT) {
